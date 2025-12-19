@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>LLM Capability Index</title>
+  <script src="https://code.highcharts.com/highcharts.js"></script>
+  <style>
+    body{font-family:Arial,Helvetica,sans-serif;margin:0;background:#f8f9fa;color:#333;line-height:1.4}
+    .container{max-width:40vw;margin:0 auto;background:#fff;min-height:100vh}
+    /* flush header → first section: drop extra line & shadow */
+    header{padding:0.4rem 2rem 0;background:#fff}
+    h1{margin:0;font-size:1.5rem;color:#333}
+    h2{font-size:1.2rem;margin:0 0 1rem}
+    /* remove default section margin and eliminate top padding
+       so header flows directly into first section */
+    section{margin:0;padding:0 2rem 0.8rem}
+    .chart-container{background:#f8f9fa;border-radius:8px;padding:1rem;margin:1rem auto;box-shadow:0 2px 4px rgba(0,0,0,0.08);height:380px;width:70%}
+    table{width:100%;border-collapse:collapse;margin:1rem 0;background:#fff;border-radius:6px;overflow:hidden;box-shadow:0 2px 4px rgba(0,0,0,0.08)}
+    th,td{padding:.5rem .8rem;text-align:left;border-bottom:1px solid #e9ecef;font-size:0.9rem}
+    th{background:#f8f9fa;font-weight:600}
+    .formula{background:#f8f9fa;padding:1rem;border-radius:8px;text-align:center;font-size:1rem;margin:1rem 0;box-shadow:0 2px 4px rgba(0,0,0,0.08)}
+    a{color:#007bff}
+    .summary{font-size:0.95rem;line-height:1.5}
+    .bench-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:0.75rem;margin:1rem 0}
+    .bench-block{background:#f8f9fa;padding:1rem;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.08);text-align:center;font-size:0.9rem;font-weight:600;color:#333;position:relative}
+     .info-icon{position:absolute;top:4px;right:6px;width:14px;height:14px;border-radius:50%;background:#adb5bd;color:#fff;font-size:9px;line-height:14px;text-align:center;cursor:default}
+/* custom tooltip for info icon */
+      .info-icon:hover::after{
+        content:attr(title);
+        position:absolute;
+        top:-28px;
+        right:50%;
+        transform:translateX(50%);
+        background:#343a40;
+        color:#fff;
+        padding:4px 6px;
+        border-radius:4px;
+        font-size:0.75rem;
+        white-space:nowrap;
+        z-index:10;
+      }
+  </style>
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [['\\(', '\\)']],
+        displayMath: [['\\[', '\\]']]
+      }
+    };
+  </script>
+</head>
+<body>
+  <div class="container">
+    <header><h1>LLM Capability Index</h1></header>
+
+  <section>
+    <h2>Frontier Model Elo Over Time</h2>
+    <div id="lineChart" class="chart-container"></div>
+  </section>
+
+  <section>
+    <h2>Model Elo Leaderboard</h2>
+    <div id="barChart" class="chart-container"></div>
+  </section>
+
+  <section>
+  <h2>Benchmark Weighting</h2>
+  <div class="bench-grid">
+    <div class="bench-block"><span class="info-icon" title="Benchmark information">i</span>SimpleBench<br><span>10&nbsp;%</span></div>
+    <div class="bench-block"><span class="info-icon" title="Benchmark information">i</span>ARC-AGI&nbsp;v1<br><span>10&nbsp;%</span></div>
+    <div class="bench-block"><span class="info-icon" title="Benchmark information">i</span>ARC-AGI&nbsp;v2<br><span>10&nbsp;%</span></div>
+    <div class="bench-block"><span class="info-icon" title="Benchmark information">i</span>ARC-AGI&nbsp;v3<br><span>10&nbsp;%</span></div>
+    <div class="bench-block"><span class="info-icon" title="Benchmark information">i</span>AIME<br><span>10&nbsp;%</span></div>
+    <div class="bench-block"><span class="info-icon" title="Benchmark information">i</span>GPQA-Diamond<br><span>10&nbsp;%</span></div>
+    <div class="bench-block"><span class="info-icon" title="Benchmark information">i</span>SWE-Bench-Verified<br><span>10&nbsp;%</span></div>
+    <div class="bench-block"><span class="info-icon" title="Benchmark information">i</span>Humanity's Last Exam<br><span>10&nbsp;%</span></div>
+    <div class="bench-block"><span class="info-icon" title="Benchmark information">i</span>FrontierMath&nbsp;Tier 1-3<br><span>10&nbsp;%</span></div>
+    <div class="bench-block"><span class="info-icon" title="Benchmark information">i</span>FrontierMath&nbsp;Tier 4<br><span>10&nbsp;%</span></div>
+  </div>
+</section>
+
+  <section>
+    <h2>Elo Formula</h2>
+    <div class="formula">\[ R = 2366.6 \, \log_{10}\!\left( \frac{p}{1-p} \right) + 3426.4 \]</div>
+    <p><em>p</em> is the fraction of items a system answers correctly across the frozen 10-benchmark pool. Every 1343-point jump halves the error rate tenfold.</p>
+  </section>
+
+<section>
+    <h2>AI & Human Benchmark Table</h2>
+    <div style="overflow-x:auto">
+      <table id="benchmarkTable">
+        <thead>
+          <tr>
+            <th>Model / Human level</th>
+            <th>SimpleBench (%)</th>
+            <th>ARC v1 (%)</th>
+            <th>ARC v2 (%)</th>
+            <th>ARC v3 (%)</th>
+            <th>AIME (%)</th>
+            <th>GPQA-D (%)</th>
+            <th>SWE-bench (%)</th>
+            <th>HLE (%)</th>
+            <th>FrontierMath 1-3 (%)</th>
+            <th>FrontierMath 4 (%)</th>
+            <th>Average (%)</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+  </div> <!-- End container -->
+
+  <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+  <script>
+    // Raw benchmark data
+    const benchmarkData = {
+      'GPT-4': {
+        'SimpleBench': 17.8,
+        'ARC v1': 1,
+        'ARC v2': 0,
+        'ARC v3': 0,
+        'AIME': 9,
+        'GPQA-D': 35.7,
+        'SWE-bench': 1.96,
+        'HLE': 1,
+        'FrontierMath 1-3': 0,
+        'FrontierMath 4': 0
+      },
+      'GPT-4o': {
+        'SimpleBench': 17.8,
+        'ARC v1': 4.5,
+        'ARC v2': 0,
+        'ARC v3': 0,
+        'AIME': 12,
+        'GPQA-D': 56.1,
+        'SWE-bench': 21.62,
+        'HLE': 2.7,
+        'FrontierMath 1-3': 0,
+        'FrontierMath 4': 0
+      },
+      'o1-preview': {
+        'SimpleBench': 41.7,
+        'ARC v1': 18,
+        'ARC v2': 0,
+        'ARC v3': 0,
+        'AIME': 56.7,
+        'GPQA-D': 78.3,
+        'SWE-bench': 41.3,
+        'HLE': 8.0,
+        'FrontierMath 1-3': 1.72,
+        'FrontierMath 4': 0
+      },
+      'o1': {
+        'SimpleBench': 41.7,
+        'ARC v1': 30.7,
+        'ARC v2': 1.3,
+        'ARC v3': 0,
+        'AIME': 71.5,
+        'GPQA-D': 78,
+        'SWE-bench': 48.9,
+        'HLE': 8.0,
+        'FrontierMath 1-3': 9.31,
+        'FrontierMath 4': 0
+      },
+      'o1-pro': {
+        'SimpleBench': 41.7,
+        'ARC v1': 23.3,
+        'ARC v2': 0.9,
+        'ARC v3': 0,
+        'AIME': 86,
+        'GPQA-D': 79,
+        'SWE-bench': 48.9,
+        'HLE': 8.0,
+        'FrontierMath 1-3': 9.31,
+        'FrontierMath 4': 0
+      },
+      'o3': {
+        'SimpleBench': 53.1,
+        'ARC v1': 60.8,
+        'ARC v2': 6.5,
+        'ARC v3': 0,
+        'AIME': 90,
+        'GPQA-D': 81,
+        'SWE-bench': 58.4,
+        'HLE': 20.3,
+        'FrontierMath 1-3': 10.34,
+        'FrontierMath 4': 2.08
+      },
+      'o3-pro': {
+        'SimpleBench': 53.1,
+        'ARC v1': 59.3,
+        'ARC v2': 4.9,
+        'ARC v3': 0,
+        'AIME': 93,
+        'GPQA-D': 84,
+        'SWE-bench': 58.4,
+        'HLE': 20.3,
+        'FrontierMath 1-3': 10.34,
+        'FrontierMath 4': 2.08
+      },
+      'o4-mini': {
+        'SimpleBench': 38.7,
+        'ARC v1': 58.7,
+        'ARC v2': 6.1,
+        'ARC v3': 0,
+        'AIME': 92.7,
+        'GPQA-D': 81.4,
+        'SWE-bench': 68.1,
+        'HLE': 18.1,
+        'FrontierMath 1-3': 19.30,
+        'FrontierMath 4': 6.30
+      },
+      'Grok 4': { 
+        'SimpleBench': 60.5,
+        'ARC v1': 66.7,
+        'ARC v2': 16.0,
+        'ARC v3': 0,
+        'AIME': 98.9,
+        'GPQA-D': 87.5,
+        'SWE-bench': 58.6,
+        'HLE': 25.4,
+        'FrontierMath 1-3': 12.10,
+        'FrontierMath 4': 2.08
+      },
+      'GPT-5': {
+        'SimpleBench': 56.2,
+        'ARC v1': 65.3,
+        'ARC v2': 9.2,
+        'ARC v3': 0,
+        'AIME': 96.4,
+        'GPQA-D': 87.6,
+        'SWE-bench': 74.5,
+        'HLE': 24.8,
+        'FrontierMath 1-3': 25.4,
+        'FrontierMath 4': 8.2
+      },
+      '50th-pct working-knowledge human': { 
+        'SimpleBench': 75,
+        'ARC v1': 90,
+        'ARC v2': 65,
+        'ARC v3': 65,
+        'AIME': 15,
+        'GPQA-D': 25,
+        'SWE-bench': 25,
+        'HLE': 3,
+        'FrontierMath 1-3': 0,
+        'FrontierMath 4': 0
+      },
+      '99th-pct domain hot-shot human': {
+        'SimpleBench': 100,
+        'ARC v1': 100,
+        'ARC v2': 100,
+        'ARC v3': 100,
+        'AIME': 80,
+        'GPQA-D': 70,
+        'SWE-bench': 55,
+        'HLE': 18,
+        'FrontierMath 1-3': 5,
+        'FrontierMath 4': 0
+            },
+    };
+
+    // Function to calculate Elo rating from percentage
+    function calculateElo(percentage) {
+      const p = percentage / 100;
+      if (p <= 0) return 400; // Floor for 0%
+      if (p >= 1) return 4000; // Ceiling for 100%
+      
+      // Updated Elo formula per user request
+      const eloRating = 2366.6 * Math.log10(p / (1 - p)) + 3426.4;
+      return parseFloat(eloRating.toFixed(1)); // round to one decimal place
+    }
+
+    // Function to calculate average percentage across benchmarks
+    function calculateAverage(modelData) {
+      const benchmarks = Object.keys(modelData);
+      const sum = benchmarks.reduce((total, benchmark) => total + modelData[benchmark], 0);
+      return sum / benchmarks.length;
+    }
+
+    // Process all models and calculate Elo ratings
+    function processModelData() {
+      const processedData = {};
+      Object.keys(benchmarkData).forEach(modelName => {
+        const modelData = benchmarkData[modelName];
+        const averagePercentage = calculateAverage(modelData);
+        const eloRating = calculateElo(averagePercentage);
+        
+        processedData[modelName] = {
+          ...modelData,
+          averagePercentage: Math.round(averagePercentage * 100) / 100,
+          eloRating: eloRating
+        };
+      });
+      return processedData;
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+      // Process the data
+      const processedData = processModelData();
+      
+      // Timeline data with release dates (mapped to calculated Elo)
+      const timelineMapping = {
+        'GPT-4': [Date.UTC(2023, 2, 14)],
+        'GPT-4o': [Date.UTC(2024, 4, 13)],
+        'o1-preview': [Date.UTC(2024, 8, 17)],
+        'o1': [Date.UTC(2024, 11, 5)],
+        'o1-pro': [Date.UTC(2024, 11, 5)],
+        'o3': [Date.UTC(2025, 3, 16)],
+        'o4-mini': [Date.UTC(2025, 3, 17)], // Offset by 1 day to show both points
+        'o3-pro': [Date.UTC(2025, 5, 10)],
+        'Grok 4': [Date.UTC(2025, 6, 9)],
+        'GPT-5': [Date.UTC(2025, 7, 7)]
+      };
+
+      let timelineData = Object.keys(timelineMapping).map(model => {
+        return [timelineMapping[model][0], processedData[model].eloRating, model];
+      }).sort((a, b) => a[0] - b[0]); // Sort by date
+
+      // AGI/ASI thresholds (calculated from their percentages)
+      const agi = calculateElo(80); // 80% accuracy for AGI
+      const asi = calculateElo(90); // 90% accuracy for ASI
+      const medianH = processedData['50th-pct working-knowledge human'].eloRating;
+      const hotH = processedData['99th-pct domain hot-shot human'].eloRating;
+
+      // Light theme for Highcharts
+      Highcharts.setOptions({
+        chart: {
+          backgroundColor: '#ffffff',
+          style: {
+            fontFamily: 'Arial, Helvetica, sans-serif'
+          }
+        },
+        title: {
+          style: {
+            color: '#333333'
+          }
+        },
+        xAxis: {
+          gridLineColor: '#e6e6e6',
+          lineColor: '#ccd6dd',
+          tickColor: '#ccd6dd',
+          labels: {
+            style: {
+              color: '#666666'
+            }
+          },
+          title: {
+            style: {
+              color: '#333333'
+            }
+          }
+        },
+        yAxis: {
+          gridLineColor: '#e6e6e6',
+          lineColor: '#ccd6dd',
+          tickColor: '#ccd6dd',
+          labels: {
+            style: {
+              color: '#666666'
+            }
+          },
+          title: {
+            style: {
+              color: '#333333'
+            }
+          }
+        },
+        legend: {
+          itemStyle: {
+            color: '#333333'
+          }
+        },
+        tooltip: {
+          backgroundColor: '#ffffff',
+          borderColor: '#cccccc',
+          style: {
+            color: '#333333'
+          }
+        }
+      });
+
+      // Create forecast data starting from the last data point
+      const firstPoint = timelineData[0];                       // Earliest actual date
+      const lastPoint = timelineData[timelineData.length - 1];  // Latest actual date
+      const forecastStart = lastPoint[0];                       // Milliseconds timestamp
+      const forecastStartElo = lastPoint[1];                    // Elo at latest actual date
+      
+      // Dynamically estimate Elo growth rate (Elo per year)
+      const msPerYear = 365.25 * 24 * 60 * 60 * 1000; // Milliseconds in a year
+      const yearsElapsed = (lastPoint[0] - firstPoint[0]) / msPerYear;
+      let eloPerYear = 0;
+      if (yearsElapsed > 0) {
+        eloPerYear = (lastPoint[1] - firstPoint[1]) / yearsElapsed;
+      }
+      
+      // Generate forecast points only if we have a positive growth rate
+      const forecastData = [];
+      if (eloPerYear > 0) {
+        const msPerMonth = msPerYear / 12; // Milliseconds in a month
+        // Create forecast points from last actual point to end of 2028 (monthly)
+        for (let month = 1; month <= 42; month++) { // About 3.5 years in months
+          const date = new Date(forecastStart + (month * msPerMonth));
+          const elo = forecastStartElo + ((month / 12) * eloPerYear);
+          if (date <= new Date('2028-01-01')) {
+            forecastData.push([date.getTime(), elo]);
+          }
+        }
+      }
+
+      // Line Chart - Changed from 'spline' to 'line' for straight lines
+      Highcharts.chart('lineChart', {
+        chart: {
+          type: 'line',  // CHANGED: was 'spline', now straight lines
+          height: 360
+        },
+        title: {
+          text: null
+        },
+        xAxis: {
+          type: 'datetime',
+          min: Date.UTC(2023, 2, 1),
+          max: Date.UTC(2028, 0, 1),
+          title: {
+            text: 'Date'
+          }
+        },
+        yAxis: {
+          title: {
+            text: 'Elo Rating'
+          },
+          min: 0,
+          max: asi * 1.05,
+          plotLines: [
+            {
+              value: agi,
+              color: '#dc3545',
+              width: 2,
+              dashStyle: 'dash',
+              label: {
+                text: 'AGI: 80% → Elo ' + agi,
+                align: 'right',
+                style: {
+                  color: '#dc3545'
+                }
+              }
+            },
+            {
+              value: asi,
+              color: '#6f42c1',
+              width: 2,
+              dashStyle: 'dash',
+              label: {
+                text: 'ASI: 90% → Elo ' + asi,
+                align: 'right',
+                style: {
+                  color: '#6f42c1'
+                }
+              }
+            },
+            {
+              value: medianH,
+              color: '#17a2b8',
+              width: 2,
+              dashStyle: 'dash',
+              label: {
+                text: 'Median Human: Elo ' + medianH,
+                align: 'right',
+                style: {
+                  color: '#17a2b8'
+                }
+              }
+            },
+            {
+              value: hotH,
+              color: '#007bff',
+              width: 2,
+              dashStyle: 'dash',
+              label: {
+                text: '99th-pct Human: Elo ' + hotH,
+                align: 'right',
+                style: {
+                  color: '#007bff'
+                }
+              }
+            }
+          ]
+        },
+        series: [{
+          name: 'Model Elo',
+          // Attach model name to each point so tooltips identify duplicates correctly
+          data: timelineData.map(point => ({ x: point[0], y: point[1], name: point[2] })),
+          color: '#635bff',
+          lineColor: '#635bff',
+          lineWidth: 3,
+          marker: {
+            radius: 6,
+            fillColor: '#635bff'
+          },
+          states: {
+            inactive: {
+              opacity: 1
+            }
+          }
+        }, {
+          name: 'Extrapolation (+' + Math.round(eloPerYear) + ' Elo/year)',
+          data: forecastData,
+          color: '#9b93ff',
+          lineColor: '#9b93ff',
+          lineWidth: 2,
+          dashStyle: 'dash',
+          marker: {
+            enabled: false
+          },
+          states: {
+            inactive: {
+              opacity: 1
+            }
+          }
+        }],
+        tooltip: {
+          formatter: function() {
+            if (this.series.name.includes('Extrapolation')) {
+              return '<b>Extrapolation</b><br/>Elo: ' + Math.round(this.y) + '<br/>' + 
+                     Highcharts.dateFormat('%B %e, %Y', this.x);
+            } else {
+              // Use the name we stored on each point
+              return '<b>' + this.point.name + '</b><br/>Elo: ' + this.y + '<br/>' +
+                     Highcharts.dateFormat('%B %e, %Y', this.x);
+            }
+          }
+        },
+        legend: {
+          enabled: false
+        }
+      });
+
+      // Function to get color based on model family
+      function getModelColor(modelName) {
+        if (modelName === 'GPT-4') return '#3d8be3';
+        if (modelName === 'GPT-4o') return '#3d8be3'; 
+        if (modelName.startsWith('o1')) return '#3d8be3';
+        if (modelName.startsWith('o3')) return '#3d8be3';
+        if (modelName === 'o4-mini') return '#3d8be3'; 
+        if (modelName === 'Grok 4') return '#3d8be3'; 
+        if (modelName.startsWith('GPT-5')) return '#3d8be3';
+        return '#3d8be3'; 
+      }
+
+      // Bar Chart - sorted by Elo rating, AI models only
+      let barData = Object.keys(processedData)
+        .filter(model => !model.includes('human'))
+        .map(model => ({
+          name: model,
+          elo: processedData[model].eloRating,
+          color: getModelColor(model)
+        }));
+
+      // Add the estimated models to the bar chart - remove GPT-5 since it's now in benchmarkData
+      barData = barData.sort((a, b) => a.elo - b.elo);
+
+      Highcharts.chart('barChart', {
+        chart: {
+          type: 'column',
+          height: 360
+        },
+        title: {
+          text: null
+        },
+        plotOptions: {
+          column: {
+            pointPadding: 0.05, // Reduce space between bars
+            groupPadding: 0.05, // Reduce space between groups
+            borderWidth: 0
+          }
+        },
+        xAxis: {
+          categories: barData.map(d => d.name),
+          title: {
+            text: null
+          },
+          labels: {
+            rotation: -45
+          }
+        },
+        yAxis: {
+          title: {
+            text: 'Elo Rating'
+          },
+          min: 0
+        },
+        series: [{
+          name: 'Elo Rating',
+          data: barData.map(d => ({
+            y: d.elo,
+            color: d.color
+          })),
+          showInLegend: false
+        }],
+        tooltip: {
+          formatter: function() {
+            return '<b>' + this.category + '</b><br/>Elo: ' + this.y;
+          }
+        }
+      });
+
+      // ---------------- Populate benchmark results table ----------------
+      const tbody = document.querySelector('#benchmarkTable tbody');
+      const modelOrder = Object.keys(benchmarkData); // insertion order preserved
+      modelOrder.forEach(modelName => {
+        const d = processedData[modelName];
+        const cells = [
+          modelName,
+          d['SimpleBench'],
+          d['ARC v1'],
+          d['ARC v2'],
+          d['ARC v3'],
+          d['AIME'],
+          d['GPQA-D'],
+          d['SWE-bench'],
+          d['HLE'],
+          d['FrontierMath 1-3'],
+          d['FrontierMath 4'],
+          d.averagePercentage
+        ];
+
+        const tr = document.createElement('tr');
+        cells.forEach(val => {
+          const td = document.createElement('td');
+          td.textContent = typeof val === 'number' ? val.toFixed(2) : val;
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+      // --------------------------------------------------------------------
+
+    });
+  </script>
+</body>
+</html>
